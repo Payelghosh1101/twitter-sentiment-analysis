@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Virtual environment
+venv/
+env/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Model checkpoints (optional if very large)
+*.h5
+*.ckpt
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets
+.env
+
+# Logs
+*.log

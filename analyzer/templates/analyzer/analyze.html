@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analyzer - TwitterSense</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #1da1f2;
+            --secondary-color: #14171a;
+            --success-color: #17bf63;
+            --warning-color: #ffad1f;
+            --danger-color: #e0245e;
+            --light-bg: #f7f9fa;
+            --card-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--light-bg);
+            min-height: 100vh;
+        }
+
+        .analysis-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            border: none;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .analysis-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+        }
+
+        .card-header-custom {
+            background: linear-gradient(135deg, var(--primary-color), #0d8bd9);
+            color: white;
+            border: none;
+            padding: 20px 25px;
+        }
+
+        .form-control {
+            border: 2px solid #e1e8ed;
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(29, 161, 242, 0.25);
+        }
+
+        .btn-analyze {
+            background: linear-gradient(135deg, var(--primary-color), #0d8bd9);
+            border: none;
+            border-radius: 12px;
+            padding: 15px 30px;
+            font-weight: 600;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-analyze:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(29, 161, 242, 0.4);
+        }
+
+        .btn-analyze::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn-analyze:hover::before {
+            left: 100%;
+        }
+
+        .result-section {
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sentiment-positive {
+            background: linear-gradient(135deg, var(--success-color), #0f9d58);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            animation: slideInFromTop 0.6s ease;
+        }
+
+        .sentiment-negative {
+            background: linear-gradient(135deg, var(--danger-color), #c1272d);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            animation: slideInFromTop 0.6s ease;
+        }
+
+        .sentiment-neutral {
+            background: linear-gradient(135deg, var(--warning-color), #f09433);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            animation: slideInFromTop 0.6s ease;
+        }
+
+        .sentiment-waiting {
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            color: #6c757d;
+        }
+
+        @keyframes slideInFromTop {
+            0% { transform: translateY(-30px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Loading state */
+        .btn-analyze.loading {
+            pointer-events: none;
+            position: relative;
+        }
+        
+        .btn-analyze.loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            margin: auto;
+            border: 2px solid transparent;
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Analyzer Section -->
+    <section id="analyzer" class="py-5">
+        <div class="container">
+            <div class="row justify-content-center mb-5">
+                <div class="col-lg-8 text-center">
+                    <h2 class="display-5 fw-bold mb-3">Analyze Your Content</h2>
+                    <p class="lead text-muted">
+                        Enter any text or upload a file to get instant sentiment analysis results
+                    </p>
+                </div>
+            </div>
+            
+            <div class="row g-4">
+                <!-- Input Section -->
+                <div class="col-lg-6">
+                    <div class="card analysis-card h-100">
+                        <div class="card-header card-header-custom">
+                            <h4 class="mb-0">
+                                <i class="fas fa-edit me-2"></i>Input Your Content
+                            </h4>
+                        </div>
+                        <div class="card-body p-4">
+                            <form method="POST" action="{% url 'analyze' %}" enctype="multipart/form-data" id="analysisForm">
+                                {% csrf_token %}
+                                <div class="mb-4">
+                                    <label for="text_input" class="form-label fw-semibold">
+                                        <i class="fas fa-keyboard me-2"></i>Text Input
+                                    </label>
+                                    <textarea 
+                                        class="form-control" 
+                                        id="text_input"
+                                        name="text_input" 
+                                        rows="8" 
+                                        placeholder="Enter your tweet, comment, or any text for sentiment analysis..."
+                                        maxlength="5000"
+                                    ></textarea>
+                                    <div class="form-text">
+                                        <span id="charCount">0</span>/5000 characters
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <label for="text_file" class="form-label fw-semibold">
+                                        <i class="fas fa-upload me-2"></i>Or Upload File
+                                    </label>
+                                    <input 
+                                        class="form-control" 
+                                        type="file" 
+                                        id="text_file"
+                                        name="text_file"
+                                        accept=".txt,.csv"
+                                    >
+                                    <div class="form-text">
+                                        Supported formats: TXT, CSV (max 10MB)
+                                    </div>
+                                </div>
+                                
+                                <button class="btn btn-analyze w-100" type="submit" id="analyzeBtn">
+                                    <span class="btn-text">
+                                        <i class="fas fa-brain me-2"></i>Analyze Sentiment
+                                    </span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Results Section -->
+                <div class="col-lg-6">
+                    <div class="card analysis-card h-100" id="resultsCard">
+                        <div class="card-header card-header-custom">
+                            <h4 class="mb-0">
+                                <i class="fas fa-chart-pie me-2"></i>Analysis Results
+                            </h4>
+                        </div>
+                        <div class="card-body p-4">
+                            <div id="resultSection" class="result-section">
+                                <div class="sentiment-waiting w-100 text-center">
+                                    <i class="fas fa-brain fa-3x mb-3 text-muted"></i>
+                                    <h4 class="text-muted">Ready for Analysis</h4>
+                                    <p>Enter your content and click "Analyze Sentiment" to get instant results.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const textInput = document.getElementById('text_input');
+        const charCount = document.getElementById('charCount');
+        const fileInput = document.getElementById('text_file');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const form = document.getElementById('analysisForm');
+
+        // Character count functionality
+        textInput.addEventListener('input', () => {
+            charCount.textContent = textInput.value.length;
+            if (textInput.value.length > 4800) {
+                charCount.parentElement.className = 'form-text text-danger';
+            } else if (textInput.value.length > 4500) {
+                charCount.parentElement.className = 'form-text text-warning';
+            } else {
+                charCount.parentElement.className = 'form-text';
+            }
+            if(textInput.value.trim()) {
+                fileInput.value = '';
+            }
+        });
+
+        // File input functionality
+        fileInput.addEventListener('change', () => {
+            if(fileInput.files[0]) {
+                if(fileInput.files[0].size > 10*1024*1024) {
+                    alert("File too large");
+                    fileInput.value = "";
+                    return;
+                }
+                if(!['text/plain','text/csv'].includes(fileInput.files[0].type)) {
+                    alert("Invalid file type");
+                    fileInput.value = "";
+                    return;
+                }
+                textInput.value = '';
+                charCount.textContent = '0';
+            }
+        });
+
+        // Form submission handling with AJAX
+        form.addEventListener('submit', function(e) {
+            e.preventDefault(); 
+            
+            analyzeBtn.classList.add('loading');
+            analyzeBtn.disabled = true;
+            
+            const btnText = analyzeBtn.querySelector('.btn-text');
+            if (btnText) { btnText.style.opacity = '0'; }
+            
+            const formData = new FormData(form);
+            
+            fetch(form.action, { method: 'POST', body: formData })
+            .then(response => response.text())
+            .then(html => {
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = html;
+                
+                const positiveResult = tempDiv.querySelector('.sentiment-positive');
+                const negativeResult = tempDiv.querySelector('.sentiment-negative');
+                const neutralResult = tempDiv.querySelector('.sentiment-neutral');
+                
+                let result = null;
+                if (positiveResult) { result = 'Positive'; } 
+                else if (negativeResult) { result = 'Negative'; } 
+                else if (neutralResult) { result = 'Neutral'; }
+                
+                if (result) { updateResults(result); } 
+                else { showWaitingState(); }
+                
+                analyzeBtn.classList.remove('loading');
+                analyzeBtn.disabled = false;
+                if (btnText) { btnText.style.opacity = '1'; }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred during analysis. Please try again.');
+                analyzeBtn.classList.remove('loading');
+                analyzeBtn.disabled = false;
+                if (btnText) { btnText.style.opacity = '1'; }
+            });
+        });
+
+        function updateResults(result) {
+            const resultSection = document.getElementById('resultSection');
+            let resultHTML = '';
+            if (result === "Positive") {
+                resultHTML = `
+                    <div class="sentiment-positive w-100 text-center">
+                        <i class="fas fa-smile fa-3x mb-3"></i>
+                        <h3 class="fw-bold">Positive Sentiment</h3>
+                        <p>The analyzed content expresses positive emotions, satisfaction, or favorable opinions.</p>
+                    </div>`;
+            } else if (result === "Negative") {
+                resultHTML = `
+                    <div class="sentiment-negative w-100 text-center">
+                        <i class="fas fa-frown fa-3x mb-3"></i>
+                        <h3 class="fw-bold">Negative Sentiment</h3>
+                        <p>The analyzed content expresses negative emotions, dissatisfaction, or unfavorable opinions.</p>
+                    </div>`;
+            } else {
+                resultHTML = `
+                    <div class="sentiment-neutral w-100 text-center">
+                        <i class="fas fa-meh fa-3x mb-3"></i>
+                        <h3 class="fw-bold">Neutral Sentiment</h3>
+                        <p>The analyzed content expresses neutral emotions or balanced opinions.</p>
+                    </div>`;
+            }
+            resultSection.innerHTML = resultHTML;
+        }
+
+        function showWaitingState() {
+            const resultSection = document.getElementById('resultSection');
+            resultSection.innerHTML = `
+                <div class="sentiment-waiting w-100 text-center">
+                    <i class="fas fa-brain fa-3x mb-3 text-muted"></i>
+                    <h4 class="text-muted">Ready for Analysis</h4>
+                    <p>Enter your content and click "Analyze Sentiment" to get instant results.</p>
+                </div>`;
+        }
+    </script>
+</body>
+</html>
